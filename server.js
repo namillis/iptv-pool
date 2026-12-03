@@ -15,7 +15,7 @@ const {
   tryParseConfigToken,
 } = require("./cryptoConfig");
 const { version: APP_VERSION } = require("./package.json");
-const { sitePassword, sitePasswordEnabled } = require("./siteAuth");
+const { sitePassword, sitePasswordEnabled, signInRoutes } = require("./siteAuth");
 const { fetchAccountInfo } = require("./src/js/providers/xtreamProvider");
 const { createPoolAddon } = require("./providerPool");
 const { createXtreamRouter } = require("./xtream/api");
@@ -91,6 +91,7 @@ function setPublicBase(req, iface, token) {
 
 const app = express();
 const staticDir = path.join(__dirname, "src");
+app.use(signInRoutes(express, path.join(staticDir, "signin.html")));
 app.use(sitePassword());
 app.use(express.static(staticDir));
 app.use(express.json({ limit: "512kb" }));
