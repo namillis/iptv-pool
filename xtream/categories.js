@@ -94,4 +94,21 @@ function categoryRank(theme) {
   return i < 0 ? ORDER.length : i;
 }
 
-module.exports = { categoryFor, categoryRank, clean, OTHER };
+const BY_NAME = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+
+/**
+ * A category's channels in list order: those whose guide still has programmes from [nowMs] on, then the rest, each
+ * A-Z. [guideOf] gives a channel's guide (programmes sorted by start, times in seconds) and [nameOf] its name.
+ */
+function guideFirst(channels, guideOf, nameOf, nowMs = Date.now()) {
+  const nowS = nowMs / 1000;
+  return channels
+    .map((channel) => {
+      const guide = guideOf(channel);
+      return { channel, guided: !!guide?.length && guide[guide.length - 1].e > nowS, name: nameOf(channel) };
+    })
+    .sort((a, b) => b.guided - a.guided || BY_NAME.compare(a.name, b.name))
+    .map((ranked) => ranked.channel);
+}
+
+module.exports = { categoryFor, categoryRank, clean, guideFirst, OTHER };

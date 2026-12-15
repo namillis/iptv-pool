@@ -128,6 +128,10 @@ test("All Channels' genres are the Xtream login's categories, in the same order 
   const { buildView } = require("../xtream/api");
   const { XtreamIds } = require("../xtream/ids");
   const { p, manifest } = await pool(["US", "UK"]);
+  const local = p.channels.find((t) => t._key === "US|SOMELOCALNEWS");
+  local._epg = "a/local";
+  p.epgData = { "a/local": [{ s: Date.now() / 1000 - 60, e: Date.now() / 1000 + 3600, t: "Evening News" }] };
+  p.listed = null;
   const view = buildView(p, new XtreamIds(null), ["UK", "US"]);
   const all = manifest.catalogs.find((c) => c.id === "iptv_channels");
   assert.deepStrictEqual(all.genres, ["All Channels", ...view.categoryList.map((c) => c.category_name)]);
@@ -136,6 +140,7 @@ test("All Channels' genres are the Xtream login's categories, in the same order 
     const xtream = view.streamList.filter((s) => s.category_id === c.category_id).map((s) => byStreamId.get(s.stream_id)._key);
     assert.deepStrictEqual(p.genreChannels(p.listedChannels(), c.category_name).map((t) => t._key), xtream, c.category_name);
   }
+  assert.strictEqual(p.homeChannels("iptv_home_news").indexOf(local), 2, "after the hand-picked News channels, the guided one leads");
   const cnn = p.channels.find((t) => t._key === "US|CNN");
   assert.deepStrictEqual(p.generateMetaPreview(cnn).genres, ["News"]);
   assert.deepStrictEqual(p.genreChannels(p.listedChannels(), "UK | News").map((t) => t._key), ["UK|BBCNEWS"]);

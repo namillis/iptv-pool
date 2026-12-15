@@ -5,7 +5,7 @@ const express = require("express");
 const { clientIp, isLockedOut, recordFailure, clearFailures } = require("../siteAuth");
 const { XtreamIds } = require("./ids");
 const { buildEvents, LIVE_SPORTS, POPULAR_TV } = require("./events");
-const { categoryFor, categoryRank } = require("./categories");
+const { categoryFor, categoryRank, guideFirst } = require("./categories");
 const { cleanName } = require("../channelMerge");
 const { Playback, memberUrl, convertStart, memberKey, sourceKey } = require("./playback");
 const { ArchiveMemory } = require("./archive");
@@ -249,8 +249,12 @@ function* viewSteps({ channels, epgData }, ids, streamIds, countries, home, noAr
     }
     group.list.push(stream);
   }
-  const ordered = homeLists.map((c) => ({ ...c, list: [...c.list.filter(Boolean), ...c.rest] })).filter((c) => c.list.length);
-  // Home-country categories first, then each other country's, each in the list's own order.
+  const now = Date.now();
+  const listOrder = (list) => guideFirst(list, (s) => epgData[byStreamId.get(s.stream_id)._epg], (s) => s.name, now);
+  for (const group of pooled) group.list = listOrder(group.list);
+  // A home list keeps its hand-picked channels on top, in home.json's order.
+  const ordered = homeLists.map((c) => ({ ...c, list: [...c.list.filter(Boolean), ...listOrder(c.rest)] })).filter((c) => c.list.length);
+  // Home-country categories first, then each other country's.
   pooled.sort((a, b) => a.country.localeCompare(b.country) || categoryRank(a.theme) - categoryRank(b.theme));
   ordered.push(...pooled);
   const categories = ordered.map((c) => ({ category_id: String(c.id), category_name: c.name, parent_id: 0 }));

@@ -47,7 +47,7 @@ test("home categories come first, in order, ranked, with the channels moved into
   const rail = (name) => gunzipJson(view.categoryStreams.get(cats.find((c) => c.category_name === name).category_id)).map((s) => s.name);
   assert.deepStrictEqual(rail("Local"), ["CBS 9 Washington", "NBC 4 Washington"]);
   assert.deepStrictEqual(rail("Sports").slice(0, 2), ["ESPN", "Fox Sports 1"], "home.json order, keys the pool doesn't have are skipped");
-  assert.deepStrictEqual(rail("UK | Sports"), ["Sky Sports Main Event", "Sky News"], "a channel is filed by its own country");
+  assert.deepStrictEqual(rail("UK | Sports"), ["Sky News", "Sky Sports Main Event"], "a channel is filed by its own country");
   assert.deepStrictEqual(gunzipJson(view.categoryStreams.get(cats[1].category_id)).map((s) => s.name), ["ESPN", "Fox Sports 1", "ESPNU", "NFL Network"],
     "the curated channels first, then the rest of Sports");
 
@@ -58,6 +58,27 @@ test("home categories come first, in order, ranked, with the channels moved into
   assert.strictEqual(espn.category_id, cats[1].category_id, "the Guide files a channel under its one category_id");
   assert.strictEqual(espn.category_ids.length, 1, "and only that one");
   assert.strictEqual(view.homeCountry, "US");
+});
+
+test("after the hand-picked channels, a category lists channels with guide listings ahead first, each part A-Z", () => {
+  const nowS = Date.now() / 1000;
+  const pool = fakePool();
+  pool.channels.push(
+    tile("US|ZTVGUIDE", "Z Sports Guide", ["AM | USA | SPORTS"], { _epg: "p/z" }),
+    tile("US|OLDGUIDE", "A Sports Old Guide", ["AM | USA | SPORTS"], { _epg: "p/old" }),
+    tile("UK|BTSPORT1", "BT Sport 1", ["EU | UK | SPORTS"], { _epg: "p/bt" }),
+  );
+  pool.epgData = {
+    "p/z": [{ s: nowS - 600, e: nowS + 600, t: "On now" }],
+    "p/old": [{ s: nowS - 7200, e: nowS - 3600, t: "Ended" }],
+    "p/bt": [{ s: nowS + 600, e: nowS + 3600, t: "Later" }],
+  };
+  const view = buildView(pool, new XtreamIds(null), ["UK", "US"], HOME);
+  const cats = gunzipJson(view.categoriesGz);
+  const rail = (name) => gunzipJson(view.categoryStreams.get(cats.find((c) => c.category_name === name).category_id)).map((s) => s.name);
+  assert.deepStrictEqual(rail("Sports"), ["ESPN", "Fox Sports 1", "Z Sports Guide", "A Sports Old Guide", "ESPNU", "NFL Network"],
+    "hand-picked first in home.json order, then the guided channel, then the rest A-Z (an ended guide counts as none)");
+  assert.deepStrictEqual(rail("UK | Sports"), ["BT Sport 1", "Sky News", "Sky Sports Main Event"], "a guide that starts later counts");
 });
 
 test("the same group under different provider names is one category", () => {

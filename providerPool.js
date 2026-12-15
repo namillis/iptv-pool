@@ -5,7 +5,7 @@ const { TILE_HEADER } = require('./mergePlan');
 const { MergeWorker, InlinePlanner } = require('./mergeWorker');
 const { fetchAccountInfo } = require('./src/js/providers/xtreamProvider');
 const { HOME, tileCountry } = require('./xtream/api');
-const { categoryFor, categoryRank } = require('./xtream/categories');
+const { categoryFor, categoryRank, guideFirst } = require('./xtream/categories');
 const { categoryOf, SPORT_CATEGORIES } = require('./liveEvents');
 
 const SEP = '~';
@@ -412,8 +412,8 @@ class ProviderPool extends M3UEPGAddon {
     /**
      * The channels in the pool's countries, filed into the same categories an Xtream login with those countries gets
      * (see viewSteps in xtream/api.js): the home lists from home.json, each its hand-picked channels in order and then
-     * every other home-country channel of that category, then the rest by category ("News", then "UK | News"). Built
-     * once per merge.
+     * every other home-country channel of that category, then the rest by category ("News", then "UK | News"). After the
+     * hand-picked ones, a category lists its channels with guide listings first, each part A-Z. Built once per merge.
      */
     listedView() {
         if (this.listed && this.listed.channels === this.channels) return this.listed;
@@ -444,13 +444,15 @@ class ProviderPool extends M3UEPGAddon {
                 list.tiles.push(tile);
             }
         }
+        const now = Date.now();
+        const listOrder = (tiles) => guideFirst(tiles, t => this.epgData?.[t._epg], t => t.label || t.name, now);
         const byCategory = new Map();
         homeNames.forEach((name, i) => {
-            const tiles = [...picked[i].filter(Boolean), ...rest[i]];
+            const tiles = [...picked[i].filter(Boolean), ...listOrder(rest[i])];
             if (tiles.length) byCategory.set(name, tiles);
         });
         [...others].sort(([, a], [, b]) => a.country.localeCompare(b.country) || categoryRank(a.theme) - categoryRank(b.theme))
-            .forEach(([name, l]) => byCategory.set(name, l.tiles));
+            .forEach(([name, l]) => byCategory.set(name, listOrder(l.tiles)));
         const home = new Map(HOME_CATALOGS.map(name => [homeCatalogId(name), byCategory.get(name) || []]));
         this.listed = { channels: this.channels, listed: channels, home, byCategory, categoryOf };
         return this.listed;
